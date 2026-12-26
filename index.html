@@ -1017,7 +1017,7 @@ let direcao = 0, lateral = 0;
 function soltarTudo() {
   premidas.esquerda = premidas.direita = premidas.descer = false;
   direcao = 0; lateral = 0;
-  document.querySelectorAll('#comandos .on').forEach(b => b.classList.remove('on'));
+  for (const b of botoes) { b.dedos.clear(); b.el.classList.remove('on'); }
 }
 function executar(acao) {
   if (acao === 'esquerda') mover(-1);
@@ -1073,28 +1073,44 @@ addEventListener('keyup', e => {
   if (TECLAS[k]) soltar(TECLAS[k]);
 });
 
-document.querySelectorAll('#comandos button').forEach(b => {
-  const acao = b.dataset.acao;
-  let dedo = null, ultimoToque = -1e4;
-  b.addEventListener('pointerdown', e => {
-    if (dedo !== null || e.button > 0) return;
+/* Botões táteis. O browser pode não avisar que um dedo saiu do ecrã (um gesto do
+   sistema, por exemplo). Para nenhum botão ficar preso, cada toque confirma que dedos
+   estão mesmo no ecrã e solta os botões que já não têm nenhum. */
+const botoes = [...document.querySelectorAll('#comandos button')]
+  .map(el => ({ el, acao: el.dataset.acao, dedos: new Map(), ultimoToque: -1e4 }));
+
+function largarDedo(b, id) {
+  if (!b.dedos.delete(id) || b.dedos.size) return;
+  b.el.classList.remove('on');
+  soltar(b.acao);
+}
+function conferirDedos(e) {
+  const tocados = new Set([...e.touches].map(t => t.target.closest?.('button')));
+  for (const b of botoes) {
+    if (tocados.has(b.el)) continue;
+    for (const [id, tipo] of [...b.dedos]) if (tipo === 'touch') largarDedo(b, id);
+  }
+}
+for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel'])
+  addEventListener(ev, conferirDedos, { capture: true, passive: true });
+
+for (const b of botoes) {
+  b.el.addEventListener('pointerdown', e => {
+    if (e.button > 0) return;
     e.preventDefault();
-    dedo = e.pointerId;
-    ultimoToque = e.timeStamp;
-    try { b.setPointerCapture(dedo); } catch { /* sem captura também funciona */ }
-    premir(acao);
-    b.classList.add('on');
+    b.ultimoToque = e.timeStamp;
+    try { b.el.setPointerCapture(e.pointerId); } catch { /* sem captura também funciona */ }
+    if (!b.dedos.size) premir(b.acao);      // um segundo dedo no mesmo botão não repete a ação
+    b.dedos.set(e.pointerId, e.pointerType);
+    b.el.classList.add('on');
   });
-  const largarDedo = e => {
-    if (e.pointerId !== dedo) return;
-    dedo = null;
-    b.classList.remove('on');
-    soltar(acao);
-  };
-  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, largarDedo);
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    b.el.addEventListener(ev, e => largarDedo(b, e.pointerId));
   // Teclado e tecnologias de apoio geram "click" sem ponteiro
-  b.addEventListener('click', e => { if (e.detail === 0 && e.timeStamp - ultimoToque > 1000) { premir(acao); soltar(acao); } });
-});
+  b.el.addEventListener('click', e => {
+    if (e.detail === 0 && e.timeStamp - b.ultimoToque > 1000) { premir(b.acao); soltar(b.acao); }
+  });
+}
 
 function alternarSom() {
   som.alternar();
