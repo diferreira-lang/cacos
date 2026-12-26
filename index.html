@@ -1,0 +1,1166 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<title>Cacos</title>
+<meta name="claude:search" content="Jogo de puzzle com blocos que caem, em português: encaixa peças de quatro azulejos numa grelha de 10 por 20 e completa linhas para as partir em cacos. Joga-se com teclado ou com botões táteis. Tem sombra, próximas três peças, peça guardada, níveis, recorde e som. Fundo azul-cobalto escuro com azulejos de cores vivas. Género: falling blocks, tetrominós.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0e1442">
+<meta name="description" content="Encaixa os azulejos, completa linhas e parte tudo em cacos.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/icone-apple-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cacos">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<style>
+:root {
+  color-scheme: dark;
+  --fundo: #0e1442;
+  --poco: #080b26;
+  --caixa: #0a0f35;
+  --cobalto: #2f49dc;
+  --vidrado: #f5f3ea;
+  --texto: #f5f3ea;
+  --suave: #aab6ff;
+  --coral: #ff5747;
+  --rail: 64px;      /* largura das colunas laterais */
+  --vao: 6px;        /* espaço entre colunas */
+  --moldura: 6px;
+  --bw: 200px;       /* largura do tabuleiro, calculada em JS */
+  --bh: 400px;
+  --btn: 56px;       /* altura dos botões táteis, calculada em JS */
+}
+* { box-sizing: border-box; min-width: 0; margin: 0; }
+html, body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+}
+body {
+  position: fixed;
+  inset: 0;
+  background: var(--fundo) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='132' viewBox='0 0 132 132'%3E%3Cg fill='none' stroke='%23172068' stroke-width='7'%3E%3Ccircle r='44'/%3E%3Ccircle cx='132' r='44'/%3E%3Ccircle cy='132' r='44'/%3E%3Ccircle cx='132' cy='132' r='44'/%3E%3C/g%3E%3Cpath d='M66 38 94 66 66 94 38 66z' fill='%23151d5c'/%3E%3Ccircle cx='66' cy='66' r='9' fill='%230e1442'/%3E%3Cg fill='%23151d5c'%3E%3Ccircle r='20'/%3E%3Ccircle cx='132' r='20'/%3E%3Ccircle cy='132' r='20'/%3E%3Ccircle cx='132' cy='132' r='20'/%3E%3C/g%3E%3C/svg%3E") center / 132px;
+  color: var(--texto);
+  font: 500 16px/1.4 ui-rounded, "SF Pro Rounded", "Avenir Next", "Segoe UI Variable Display", "Segoe UI", Roboto, system-ui, sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+[hidden] { display: none !important; }
+button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: none; }
+button:focus-visible { outline: 3px solid var(--coral); outline-offset: 3px; }
+canvas { display: block; }
+.icone { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+
+#app {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+}
+
+/* Cabeçalho e palco partilham as mesmas três colunas */
+header, main {
+  display: grid;
+  grid-template-columns: var(--rail) calc(var(--bw) + 2 * var(--moldura)) var(--rail);
+  column-gap: var(--vao);
+}
+header { align-items: center; height: 50px; flex: none; }
+h1 { font-size: 21px; font-weight: 800; line-height: 1; letter-spacing: -.02em; }
+.pontos { text-align: center; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.pontos b { display: block; font-size: 27px; font-weight: 800; }
+.pontos span { font-size: 13px; color: var(--suave); }
+.ferramentas { display: flex; gap: 8px; justify-content: flex-end; }
+.ferramentas button {
+  width: 44px; height: 44px; flex: none;
+  display: grid; place-items: center;
+  border-radius: 10px;
+  background: var(--caixa);
+  color: var(--vidrado);
+  box-shadow: inset 0 0 0 2px var(--cobalto);
+}
+.ferramentas button:hover { background: var(--cobalto); }
+.toque #pausar { display: none; }
+
+main { flex: none; align-items: start; }
+aside { display: grid; gap: 8px; align-content: start; }
+.caixa { background: var(--caixa); border-radius: 10px; padding: 6px 2px 8px; text-align: center; }
+.caixa h2 { font-size: 13px; line-height: 1.3; font-weight: 600; color: var(--suave); }
+.caixa canvas { width: 100%; }
+.valor { font-size: 24px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+#barra { display: grid; grid-template-columns: repeat(5, 8px); gap: 3px; justify-content: center; margin-top: 5px; }
+#barra i { height: 8px; border-radius: 2px; background: #26307a; }
+#barra i.on { background: var(--coral); }
+#teclas { display: none; }
+
+#tabuleiro {
+  position: relative;
+  padding: var(--moldura);
+  border-radius: 14px;
+  background: var(--cobalto);
+  box-shadow: 0 0 0 2px var(--vidrado), 0 18px 40px rgba(3, 5, 25, .55);
+}
+#poco { width: var(--bw); height: var(--bh); border-radius: 8px; }
+
+.painel {
+  position: absolute;
+  inset: var(--moldura);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 12px;
+  text-align: center;
+  background: rgba(8, 11, 38, .9);
+}
+#p-inicio { justify-content: flex-start; padding-top: 16%; background: linear-gradient(rgba(8, 11, 38, .92) 60%, rgba(8, 11, 38, 0) 78%); }
+#logo { width: min(86%, 330px); }
+.painel h2 { font-size: clamp(25px, calc(var(--bw) * .12), 44px); line-height: 1.05; font-weight: 800; letter-spacing: -.02em; }
+.painel p { font-size: clamp(14px, calc(var(--bw) * .048), 17px); max-width: 21em; color: #d5dbff; }
+.painel .total { font-size: clamp(34px, calc(var(--bw) * .17), 64px); line-height: 1; font-weight: 800; color: var(--texto); font-variant-numeric: tabular-nums; }
+.painel button {
+  min-height: 48px;
+  min-width: min(100%, 180px);
+  padding: 8px 20px;
+  border-radius: 12px;
+  font-size: 17px;
+  font-weight: 700;
+}
+.principal { background: var(--coral); color: #1d0503; box-shadow: inset 0 -4px 0 #c92f24; }
+.principal:hover { background: #ff7163; }
+.secundario { background: transparent; color: var(--texto); box-shadow: inset 0 0 0 2px var(--suave); }
+.secundario:hover { background: rgba(170, 182, 255, .16); }
+.selo { background: var(--vidrado); color: #14206f; font-weight: 700; border-radius: 8px; padding: 3px 12px; }
+
+#aviso {
+  position: absolute;
+  left: 0; right: 0; top: 24%;
+  text-align: center;
+  pointer-events: none;
+  font-weight: 800;
+  font-size: clamp(20px, calc(var(--bw) * .095), 36px);
+  line-height: 1.1;
+  text-shadow: 0 2px 0 #080b26, 0 0 14px #080b26, 0 0 4px #080b26;
+  opacity: 0;
+}
+#aviso.on { animation: subir 1s ease-out; }
+@keyframes subir {
+  0% { opacity: 0; transform: translateY(14px) scale(.9); }
+  15%, 60% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-26px); }
+}
+
+/* Botões táteis */
+#comandos { display: none; }
+.toque #comandos {
+  position: relative;   /* por cima da sombra do tabuleiro */
+  display: grid;
+  flex: none;
+  width: 100%;
+  max-width: 560px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+#comandos button {
+  height: var(--btn);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0 3px;
+  border-radius: 12px;
+  background: var(--vidrado);
+  color: #1c2fb4;
+  box-shadow: inset 0 -4px 0 #c3c8e8;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+#comandos button.on { background: #ffd2cb; box-shadow: inset 0 3px 0 #e29d93; padding: 3px 0 0; }
+#comandos button.forte { background: var(--coral); color: #1d0503; box-shadow: inset 0 -4px 0 #c92f24; }
+#comandos button.forte.on { background: #ff8a7d; box-shadow: inset 0 3px 0 #c92f24; }
+
+/* Telemóvel deitado: os botões passam para os lados da grelha */
+.lados header {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  display: flex;
+  justify-content: space-between;
+}
+.lados h1 { display: none; }
+.lados .pontos { text-align: left; }
+.lados #comandos {
+  position: absolute;
+  bottom: max(8px, env(safe-area-inset-bottom));
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  width: auto;
+  max-width: none;
+  grid-template-columns: 1fr 1fr calc(var(--bw) + 2 * var(--moldura) + 2 * var(--rail) + 2 * var(--vao) + 8px) 1fr 1fr;
+  pointer-events: none;
+}
+.lados #comandos button { pointer-events: auto; }
+.lados #comandos button:nth-child(4n+3) { grid-column: 4; }
+.lados .linhas { display: none; }
+.lados .caixa { padding: 4px 2px 5px; }
+.lados #p-inicio { padding-top: 10%; }
+.lados .painel { gap: 8px; }
+
+@media (min-width: 680px) {
+  #app:not(.lados) { --rail: 156px; --vao: 14px; --moldura: 8px; gap: 12px; padding: 14px; }
+  #app:not(.lados) header { height: 60px; }
+  #app:not(.lados) h1 { font-size: 34px; }
+  #app:not(.lados) .pontos b { font-size: 36px; }
+  #app:not(.lados) .caixa { padding: 10px 8px 12px; border-radius: 14px; }
+  #app:not(.lados) .caixa h2 { font-size: 15px; }
+  #app:not(.lados) .valor { font-size: 36px; }
+  #app:not(.lados) #barra { grid-template-columns: repeat(10, 8px); }
+  #app:not(.toque) #teclas { display: block; text-align: left; padding-inline: 9px; }
+  #teclas dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 8px; align-items: center; margin-top: 8px; font-size: 14px; }
+  #teclas dt { display: flex; gap: 3px; }
+  #teclas dd { line-height: 1.15; }
+  kbd {
+    font-family: inherit; font-size: 13px; font-weight: 700; line-height: 1;
+    display: inline-grid; place-items: center;
+    min-width: 23px; height: 23px; padding: 0 5px;
+    border-radius: 5px; background: var(--vidrado); color: #1c2fb4;
+    box-shadow: inset 0 -2px 0 #c3c8e8;
+  }
+}
+@media (min-width: 900px) {
+  #app:not(.lados) { --rail: 190px; --vao: 22px; }
+}
+@media (max-height: 640px) {
+  #app:not(.toque) #teclas { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #aviso.on { animation: mostrar 1s linear; }
+  @keyframes mostrar { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+}
+.so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Ecrãs baixos: a frase dá lugar ao botão ou à dica de instalação */
+@media (max-height: 700px) {
+  #p-inicio.instalavel p:first-of-type { display: none; }
+}
+@media (max-height: 520px) and (orientation: portrait) {
+  #p-inicio.instalavel { background: rgba(8, 11, 38, .93); }
+}
+</style>
+</head>
+<body>
+
+<svg hidden>
+  <symbol id="i-esq" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-dir" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-baixo" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></symbol>
+  <symbol id="i-largar" viewBox="0 0 24 24"><path d="M12 3v12M6 10l6 6 6-6M5 21h14"/></symbol>
+  <symbol id="i-rodar-dir" viewBox="0 0 24 24"><path d="M19 13a7 7 0 1 1-2.2-6M19 3v5h-5"/></symbol>
+  <symbol id="i-rodar-esq" viewBox="0 0 24 24"><path d="M5 13a7 7 0 1 0 2.2-6M5 3v5h5"/></symbol>
+  <symbol id="i-guardar" viewBox="0 0 24 24"><path d="M4 14v6h16v-6M12 3v11M8 10.5l4 4 4-4"/></symbol>
+  <symbol id="i-pausa" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
+  <symbol id="i-som" viewBox="0 0 24 24"><path d="M3 9.5v5h4l5 4v-13l-5 4zM15.5 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></symbol>
+  <symbol id="i-mudo" viewBox="0 0 24 24"><path d="M3 9.5v5h4l5 4v-13l-5 4zM16 9.5l5 5M21 9.5l-5 5"/></symbol>
+</svg>
+
+<div id="app">
+  <header>
+    <h1>Cacos</h1>
+    <div class="pontos"><b id="pontos">0</b><span>Recorde <span id="recorde">0</span></span></div>
+    <div class="ferramentas">
+      <button id="pausar" type="button" aria-label="Pausa" title="Pausa (P)"><svg class="icone"><use href="#i-pausa"/></svg></button>
+      <button id="som" type="button" aria-label="Silenciar" aria-pressed="false" title="Som (M)"><svg class="icone"><use href="#i-som"/></svg></button>
+    </div>
+  </header>
+
+  <main>
+    <aside>
+      <div class="caixa"><h2>Guardada</h2><canvas id="guardada" aria-hidden="true"></canvas></div>
+      <div class="caixa"><h2>Nível</h2><div class="valor" id="nivel">1</div><div id="barra" aria-hidden="true"></div></div>
+      <div class="caixa linhas"><h2>Linhas</h2><div class="valor" id="linhas">0</div></div>
+    </aside>
+
+    <div id="tabuleiro">
+      <canvas id="poco" role="img" aria-label="Grelha de jogo"></canvas>
+      <div id="aviso" aria-hidden="true"></div>
+
+      <div class="painel" id="p-inicio">
+        <canvas id="logo" aria-hidden="true"></canvas>
+        <p>Encaixa os azulejos, completa linhas e parte tudo em cacos.</p>
+        <button class="principal" id="jogar" type="button">Jogar</button>
+        <button class="secundario" id="instalar" type="button" hidden>Instalar</button>
+        <p id="instalar-ios" hidden>Para instalar: Partilhar e depois «Adicionar ao ecrã principal».</p>
+      </div>
+
+      <div class="painel" id="p-pausa" hidden>
+        <h2>Em pausa</h2>
+        <button class="principal" id="continuar" type="button">Continuar</button>
+        <button class="secundario" id="recomecar" type="button">Recomeçar</button>
+      </div>
+
+      <div class="painel" id="p-fim" hidden>
+        <h2>Fim de jogo</h2>
+        <div class="total" id="fim-pontos">0</div>
+        <div class="selo" id="fim-recorde" hidden>Novo recorde!</div>
+        <p id="fim-resumo"></p>
+        <button class="principal" id="outra" type="button">Jogar outra vez</button>
+      </div>
+    </div>
+
+    <aside>
+      <div class="caixa"><h2>Próximas</h2><canvas id="proximas" aria-hidden="true"></canvas></div>
+      <div class="caixa" id="teclas">
+        <h2>Teclas</h2>
+        <dl>
+          <dt><kbd>←</kbd><kbd>→</kbd></dt><dd>Mover</dd>
+          <dt><kbd>↓</kbd></dt><dd>Acelerar</dd>
+          <dt><kbd>↑</kbd><kbd>X</kbd></dt><dd>Rodar à direita</dd>
+          <dt><kbd>Z</kbd></dt><dd>Rodar à esquerda</dd>
+          <dt><kbd>Espaço</kbd></dt><dd>Largar</dd>
+          <dt><kbd>C</kbd></dt><dd>Guardar</dd>
+          <dt><kbd>P</kbd></dt><dd>Pausa</dd>
+        </dl>
+      </div>
+    </aside>
+  </main>
+
+  <div id="comandos">
+    <button type="button" data-acao="esquerda"><svg class="icone"><use href="#i-esq"/></svg>Esquerda</button>
+    <button type="button" data-acao="direita"><svg class="icone"><use href="#i-dir"/></svg>Direita</button>
+    <button type="button" data-acao="rodarEsq" aria-label="Rodar à esquerda"><svg class="icone"><use href="#i-rodar-esq"/></svg>Rodar</button>
+    <button type="button" data-acao="rodarDir" aria-label="Rodar à direita"><svg class="icone"><use href="#i-rodar-dir"/></svg>Rodar</button>
+    <button type="button" data-acao="descer"><svg class="icone"><use href="#i-baixo"/></svg>Acelerar</button>
+    <button type="button" data-acao="guardar"><svg class="icone"><use href="#i-guardar"/></svg>Guardar</button>
+    <button type="button" data-acao="pausa"><svg class="icone"><use href="#i-pausa"/></svg>Pausa</button>
+    <button type="button" data-acao="largar" class="forte"><svg class="icone"><use href="#i-largar"/></svg>Largar</button>
+  </div>
+</div>
+<div class="so-leitor" id="voz" role="status"></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ───────── Constantes ───────── */
+const COLS = 10, VISIVEIS = 20, OCULTAS = 4, LINHAS = VISIVEIS + OCULTAS;
+const ESPERA_FIXAR = 500;      // ms que a peça espera depois de pousar
+const MAX_REINICIOS = 15;      // vezes que mover/rodar reinicia essa espera
+const ATRASO_LATERAL = 160;    // ms até o movimento lateral começar a repetir
+const REPETE_LATERAL = 40;     // ms entre repetições
+const QUEDA_RAPIDA = 50;       // ms por casa com a seta para baixo
+const DURACAO_LIMPAR = 320;    // ms da animação das linhas completas
+const DURACAO_FIM = 750;       // ms até aparecer o painel de fim de jogo
+const PONTOS_LINHAS = [0, 100, 300, 500, 800];
+const NOMES_LINHAS = ['', 'Linha', 'Dupla', 'Tripla', 'Quádrupla'];
+
+const FORMAS = {
+  I: [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],
+  O: [[1,1],[1,1]],
+  T: [[0,1,0],[1,1,1],[0,0,0]],
+  S: [[0,1,1],[1,1,0],[0,0,0]],
+  Z: [[1,1,0],[0,1,1],[0,0,0]],
+  J: [[1,0,0],[1,1,1],[0,0,0]],
+  L: [[0,0,1],[1,1,1],[0,0,0]]
+};
+const TIPOS = Object.keys(FORMAS);
+
+// [base, escuro, claro]
+const CORES = {
+  I: ['#ff5747', '#c42a22', '#ffc0b4'],
+  O: ['#9a74ff', '#5f3bd6', '#dccfff'],
+  T: ['#ffc61a', '#d68400', '#fff3b5'],
+  S: ['#2ea8ff', '#0b66c4', '#c0e8ff'],
+  Z: ['#8edb2f', '#4a960f', '#e8ffb8'],
+  J: ['#ff5fb0', '#c4246f', '#ffd0e8'],
+  L: ['#14d0a8', '#077f6c', '#bdfff0']
+};
+
+// Deslocações [x, y] tentadas ao rodar: no lugar, depois 1 casa, depois 2.
+const DESVIOS = [[0,0], [-1,0], [1,0], [0,-1], [-1,-1], [1,-1], [-2,0], [2,0], [0,-2]];
+
+/* ───────── Utilitários ───────── */
+const $ = id => document.getElementById(id);
+const numero = n => n.toLocaleString('pt-PT');
+const menosMovimento = matchMedia('(prefers-reduced-motion: reduce)');
+
+// O localStorage pode não existir ou lançar erros (modo privado, ficheiro local…)
+const memoria = {
+  ler(chave) { try { return localStorage.getItem(chave); } catch { return null; } },
+  gravar(chave, valor) { try { localStorage.setItem(chave, valor); } catch { /* segue sem gravar */ } }
+};
+
+/* ───────── Som ───────── */
+const som = (() => {
+  let ctx = null, saida = null, ruidoBase = null;
+  let mudo = memoria.ler('cacos.mudo') === '1';
+
+  // Só pode ser chamado a partir de um gesto do jogador
+  function acordar() {
+    try {
+      if (!ctx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        ctx = new Ctx();
+        saida = ctx.createGain();
+        saida.gain.value = .5;
+        saida.connect(ctx.destination);
+        ruidoBase = ctx.createBuffer(1, ctx.sampleRate * .5, ctx.sampleRate);
+        const d = ruidoBase.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      if (ctx.state !== 'running') ctx.resume()?.catch?.(() => {});
+    } catch { ctx = null; }
+  }
+  function envelope(t, dur, vol) {
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    g.connect(saida);
+    return g;
+  }
+  function nota(freq, dur, { tipo = 'triangle', vol = .2, em = 0, ate = freq } = {}) {
+    const t = ctx.currentTime + em, o = ctx.createOscillator();
+    o.type = tipo;
+    o.frequency.setValueAtTime(freq, t);
+    if (ate !== freq) o.frequency.exponentialRampToValueAtTime(ate, t + dur);
+    o.connect(envelope(t, dur, vol));
+    o.start(t); o.stop(t + dur);
+  }
+  function ruido(dur, freq, vol, em = 0, filtro = 'bandpass') {
+    const t = ctx.currentTime + em, s = ctx.createBufferSource(), f = ctx.createBiquadFilter();
+    s.buffer = ruidoBase;
+    f.type = filtro; f.frequency.value = freq;
+    s.connect(f); f.connect(envelope(t, dur, vol));
+    s.start(t, Math.random() * .2, dur);
+  }
+  const efeitos = {
+    mover() { nota(420, .035, { vol: .09 }); },
+    rodar() { nota(560, .06, { vol: .13, ate: 760 }); },
+    guardar() { nota(500, .07, { vol: .14 }); nota(750, .09, { vol: .12, em: .06 }); },
+    fixar() { nota(170, .09, { vol: .22, ate: 95 }); ruido(.04, 1800, .12); },
+    largar() { nota(150, .16, { vol: .4, ate: 48 }); ruido(.09, 900, .28); },
+    linhas(n) {
+      const escala = [784, 988, 1175, 1568, 1976];
+      for (let i = 0; i <= n; i++) nota(escala[i], .22, { vol: .17, em: i * .065 });
+      for (let i = 0; i < 3 + n * 2; i++) ruido(.05, 3500 + Math.random() * 4000, .22, Math.random() * .2);
+    },
+    nivel() { [523, 659, 784, 1047].forEach((f, i) => nota(f, .16, { vol: .15, em: .25 + i * .08, tipo: 'square' })); },
+    pausa() { nota(500, .1, { vol: .13, ate: 330 }); },
+    comecar() { nota(392, .1, { vol: .16 }); nota(587, .16, { vol: .16, em: .09 }); },
+    fim() { [440, 370, 311, 220].forEach((f, i) => nota(f, .3, { vol: .2, em: i * .15 })); ruido(.4, 700, .22, .1, 'lowpass'); }
+  };
+  return {
+    acordar,
+    tocar(nome, arg) {
+      if (mudo || !ctx) return;
+      try { efeitos[nome](arg); } catch { /* o som nunca interrompe o jogo */ }
+    },
+    get mudo() { return mudo; },
+    alternar() { mudo = !mudo; memoria.gravar('cacos.mudo', mudo ? '1' : '0'); }
+  };
+})();
+
+/* ───────── Estado ───────── */
+let estado = 'inicio';         // inicio | jogo | pausa | fim
+let grelha = novaGrelha();
+let fila = [], saco = [];
+let peca = null;               // { tipo, m, x, y, fundo, espera, reinicios }
+let guardada = null, podeGuardar = true;
+let pontos = 0, linhas = 0, nivel = 1;
+let recorde = lerRecorde(), recordeInicial = recorde;
+let quedaAcum = 0;
+let limpeza = null;            // { filas, t, partidas } durante a animação
+let pendentes = [];            // toques dados durante a animação
+let tempoFim = 0;
+
+function novaGrelha() { return Array.from({ length: LINHAS }, () => Array(COLS).fill(null)); }
+function lerRecorde() {
+  const n = parseInt(memoria.ler('cacos.recorde'), 10);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+/* ───────── Regras ───────── */
+// Saco: as 7 peças baralhadas (Fisher-Yates); só há novo saco quando este esvazia
+function tirarDoSaco() {
+  if (!saco.length) {
+    saco = [...TIPOS];
+    for (let i = saco.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [saco[i], saco[j]] = [saco[j], saco[i]];
+    }
+  }
+  return saco.pop();
+}
+function encherFila() { while (fila.length < 3) fila.push(tirarDoSaco()); }
+
+function bate(m, px, py) {
+  for (let y = 0; y < m.length; y++)
+    for (let x = 0; x < m.length; x++) {
+      if (!m[y][x]) continue;
+      const gx = px + x, gy = py + y;
+      if (gx < 0 || gx >= COLS || gy < 0 || gy >= LINHAS || grelha[gy][gx]) return true;
+    }
+  return false;
+}
+const pousada = () => bate(peca.m, peca.x, peca.y + 1);
+const rodarMatriz = (m, sentido) => m.map((_, y) => m.map((_, x) =>
+  sentido > 0 ? m[m.length - 1 - x][y] : m[x][m.length - 1 - y]));
+
+// Tempo por casa em ms: 1 s no nível 1 e cada vez menos até ao nível 20
+function tempoQueda() {
+  const n = Math.min(nivel, 20) - 1;
+  return Math.pow(.8 - n * .007, n) * 1000;
+}
+
+function nascer(tipo) {
+  const m = FORMAS[tipo], x = Math.floor((COLS - m.length) / 2), y = OCULTAS - 2;
+  peca = { tipo, m, x, y, fundo: y, espera: 0, reinicios: 0 };
+  quedaAcum = 0;
+  if (bate(m, x, y)) return acabar();
+  if (!pousada()) peca.fundo = ++peca.y;   // entra logo na zona visível
+}
+function proxima() {
+  encherFila();
+  const tipo = fila.shift();
+  encherFila();
+  podeGuardar = true;
+  nascer(tipo);
+  desenharLaterais();
+}
+
+// Mover ou rodar uma peça pousada volta a dar-lhe os 500 ms, até 15 vezes por peça
+function reiniciarEspera() {
+  if (peca.reinicios < MAX_REINICIOS) { peca.reinicios++; peca.espera = 0; }
+}
+function mover(dx) {
+  if (bate(peca.m, peca.x + dx, peca.y)) return false;
+  const estava = pousada();
+  peca.x += dx;
+  if (estava) reiniciarEspera();
+  som.tocar('mover');
+  return true;
+}
+function rodar(sentido) {
+  const m = rodarMatriz(peca.m, sentido), estava = pousada();
+  for (const [dx, dy] of DESVIOS) {
+    // Esgotados os reinícios, a peça já não pode subir para ganhar tempo
+    if (dy < 0 && peca.reinicios >= MAX_REINICIOS) continue;
+    if (bate(m, peca.x + dx, peca.y + dy)) continue;
+    peca.m = m; peca.x += dx; peca.y += dy;
+    if (estava || dy < 0) reiniciarEspera();
+    som.tocar('rodar');
+    return true;
+  }
+  return false;
+}
+function descer() {
+  if (pousada()) return false;
+  peca.y++;
+  if (peca.y > peca.fundo) { peca.fundo = peca.y; peca.espera = 0; }
+  return true;
+}
+function ySombra() {
+  let y = peca.y;
+  while (!bate(peca.m, peca.x, y + 1)) y++;
+  return y;
+}
+function largar() {
+  const y = ySombra(), casas = y - peca.y;
+  if (casas) rasto = { m: peca.m, x: peca.x, y0: peca.y, y1: y, tipo: peca.tipo, t: 0 };
+  peca.y = y;
+  pontos += casas * 2;
+  som.tocar('largar');
+  if (!menosMovimento.matches)
+    $('tabuleiro').animate?.([{ transform: 'translateY(0)' }, { transform: 'translateY(5px)' }, { transform: 'translateY(0)' }], { duration: 130 });
+  fixar(true);
+}
+function guardar() {
+  if (!podeGuardar) return;
+  const antiga = guardada;
+  guardada = peca.tipo;
+  som.tocar('guardar');
+  if (antiga) nascer(antiga); else proxima();
+  podeGuardar = false;
+  desenharLaterais();
+}
+function fixar(largada) {
+  peca.m.forEach((fila, y) => fila.forEach((v, x) => { if (v) grelha[peca.y + y][peca.x + x] = peca.tipo; }));
+  peca = null;
+  if (!largada) som.tocar('fixar');
+
+  const filas = [];
+  grelha.forEach((f, y) => { if (f.every(Boolean)) filas.push(y); });
+  if (!filas.length) { atualizarPainel(); return proxima(); }
+
+  const n = filas.length, ganho = PONTOS_LINHAS[n] * nivel;
+  pontos += ganho;
+  linhas += n;
+  const novoNivel = 1 + Math.floor(linhas / 10);
+  avisar(`${NOMES_LINHAS[n]} +${numero(ganho)}`, novoNivel > nivel ? `Nível ${novoNivel}` : '');
+  som.tocar('linhas', n);
+  if (novoNivel > nivel) { nivel = novoNivel; som.tocar('nivel'); }
+  limpeza = { filas, t: 0, partidas: 0 };
+  atualizarPainel();
+}
+function acabarLimpeza() {
+  const cheias = new Set(limpeza.filas);
+  const resto = grelha.filter((_, y) => !cheias.has(y));
+  while (resto.length < LINHAS) resto.unshift(Array(COLS).fill(null));
+  grelha = resto;
+  limpeza = null;
+  proxima();
+  const lista = pendentes;
+  pendentes = [];
+  for (const acao of lista) if (estado === 'jogo' && peca) executar(acao);
+}
+
+/* ───────── Fluxo do jogo ───────── */
+function comecar() {
+  som.acordar();
+  grelha = novaGrelha();
+  fila = []; saco = []; guardada = null; peca = null;
+  pontos = 0; linhas = 0; nivel = 1;
+  recordeInicial = recorde;
+  limpeza = null; pendentes = []; cacos = []; rasto = null;
+  soltarTudo();
+  mudarEstado('jogo');
+  proxima();
+  atualizarPainel();
+  som.tocar('comecar');
+}
+function pausar() {
+  if (estado !== 'jogo') return;
+  soltarTudo();
+  som.tocar('pausa');
+  mudarEstado('pausa');
+}
+function continuar() {
+  if (estado !== 'pausa') return;
+  som.acordar();
+  mudarEstado('jogo');
+}
+function acabar() {
+  peca = null;
+  tempoFim = 0;
+  soltarTudo();
+  atualizarPainel();
+  som.tocar('fim');
+  mudarEstado('fim');
+}
+function mudarEstado(novo) {
+  estado = novo;
+  $('p-inicio').hidden = novo !== 'inicio';
+  $('p-pausa').hidden = novo !== 'pausa';
+  $('p-fim').hidden = true;                 // aparece depois da animação de fim
+  $('aviso').classList.remove('on');
+  if (novo === 'jogo') document.activeElement?.blur?.();
+  $('voz').textContent = { jogo: 'Jogo a decorrer', pausa: 'Em pausa' }[novo] || '';
+  sujo = true;
+}
+function mostrarFim() {
+  const bateu = pontos > recordeInicial;
+  $('fim-pontos').textContent = numero(pontos);
+  $('fim-recorde').hidden = !bateu;
+  $('fim-resumo').textContent = `Nível ${nivel}, ${linhas} ${linhas === 1 ? 'linha' : 'linhas'}` + (bateu ? '' : `. Recorde: ${numero(recorde)}`);
+  $('p-fim').hidden = false;
+  $('voz').textContent = `Fim de jogo. ${numero(pontos)} pontos.${bateu ? ' Novo recorde!' : ''}`;
+}
+function atualizarPainel() {
+  if (pontos > recorde) { recorde = pontos; memoria.gravar('cacos.recorde', String(recorde)); }
+  $('pontos').textContent = numero(pontos);
+  $('recorde').textContent = numero(recorde);
+  $('nivel').textContent = nivel;
+  $('linhas').textContent = linhas;
+  [...$('barra').children].forEach((el, i) => el.classList.toggle('on', i < linhas % 10));
+}
+function avisar(...textos) {
+  const el = $('aviso');
+  el.replaceChildren(...textos.filter(Boolean).map(t => Object.assign(document.createElement('div'), { textContent: t })));
+  el.classList.remove('on');
+  void el.offsetWidth;                      // reinicia a animação CSS
+  el.classList.add('on');
+}
+
+/* ───────── Ciclo principal ───────── */
+function atualizar(dt) {
+  if (direcao) lateral += dt;
+
+  if (limpeza) {
+    limpeza.t += dt;
+    lateral = Math.min(lateral, ATRASO_LATERAL);   // não acumula passos durante a animação
+    avancarQuebra();
+    if (limpeza.t >= DURACAO_LIMPAR) acabarLimpeza();
+    return;
+  }
+
+  // Movimento lateral contínuo
+  while (direcao && lateral >= ATRASO_LATERAL) {
+    if (!mover(direcao)) { lateral = ATRASO_LATERAL; break; }
+    lateral -= REPETE_LATERAL;
+  }
+
+  // Queda
+  const passo = premidas.descer ? Math.min(QUEDA_RAPIDA, tempoQueda()) : tempoQueda();
+  quedaAcum += dt;
+  let ganhou = false;
+  while (quedaAcum >= passo) {
+    if (!descer()) { quedaAcum = 0; break; }
+    quedaAcum -= passo;
+    if (premidas.descer) { pontos++; ganhou = true; }
+  }
+  if (ganhou) atualizarPainel();
+
+  // Espera antes de fixar
+  if (pousada()) {
+    peca.espera += dt;
+    if (peca.espera >= ESPERA_FIXAR) fixar(false);
+  }
+}
+let anterior = 0;
+function quadro(agora) {
+  const dt = Math.min(agora - anterior, 200);
+  anterior = agora;
+  if (estado === 'jogo') { atualizar(dt); sujo = true; }
+  if (estado === 'fim' && tempoFim < DURACAO_FIM) {
+    tempoFim += dt;
+    sujo = true;
+    if (tempoFim >= DURACAO_FIM) mostrarFim();
+  }
+  if (estado !== 'pausa' && (cacos.length || rasto)) { animarEfeitos(dt); sujo = true; }
+  if (sujo) { sujo = false; desenhar(); }
+  requestAnimationFrame(quadro);
+}
+
+/* ───────── Desenho ───────── */
+const tela = $('poco'), ctx = tela.getContext('2d');
+let S = 20;                    // lado de um azulejo, em píxeis do ecrã
+let sujo = true;
+let fundoTela = null;
+let azulejos = new Map();      // imagens já desenhadas, por tamanho
+let cacos = [], rasto = null;
+
+function novaTela(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function retangulo(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+
+// Cada peça tem o seu padrão, para se distinguir também sem depender da cor (espaço de 0 a 1)
+const poligono = (c, pts) => { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fill(); };
+const disco = (c, x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
+const PADROES = {
+  I(c, esc, cla) {
+    c.fillStyle = cla; poligono(c, [[.5,.12],[.88,.5],[.5,.88],[.12,.5]]);
+    c.fillStyle = esc; poligono(c, [[.5,.32],[.68,.5],[.5,.68],[.32,.5]]);
+  },
+  O(c, esc, cla) {
+    c.fillStyle = esc; for (const [x, y] of [[0,0],[1,0],[0,1],[1,1]]) disco(c, x, y, .36);
+    c.fillStyle = cla; disco(c, .5, .5, .2);
+  },
+  T(c, esc, cla) {
+    c.fillStyle = cla;
+    for (let i = 0; i < 4; i++) {
+      c.save(); c.translate(.5, .5); c.rotate(Math.PI / 4 + i * Math.PI / 2);
+      c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(.26, -.24, .56, 0); c.quadraticCurveTo(.26, .24, 0, 0); c.fill();
+      c.restore();
+    }
+    c.fillStyle = esc; disco(c, .5, .5, .13);
+  },
+  S(c, esc, cla) {
+    c.fillStyle = esc; poligono(c, [[0,0],[.5,0],[.5,.5]]); poligono(c, [[1,1],[.5,1],[.5,.5]]);
+    poligono(c, [[1,0],[1,.5],[.5,.5]]); poligono(c, [[0,1],[0,.5],[.5,.5]]);
+    c.fillStyle = cla; disco(c, .5, .5, .14);
+  },
+  Z(c, esc, cla) {
+    c.fillStyle = esc; disco(c, 0, 1, .86);
+    c.fillStyle = cla; disco(c, 0, 1, .6);
+    c.fillStyle = esc; disco(c, 0, 1, .32);
+  },
+  J(c, esc, cla) {
+    c.fillStyle = esc; poligono(c, [[0,0],[.34,0],[0,.34]]); poligono(c, [[1,0],[.66,0],[1,.34]]);
+    poligono(c, [[0,1],[.34,1],[0,.66]]); poligono(c, [[1,1],[.66,1],[1,.66]]);
+    c.fillStyle = cla; poligono(c, [[.5,.1],[.6,.4],[.9,.5],[.6,.6],[.5,.9],[.4,.6],[.1,.5],[.4,.4]]);
+  },
+  L(c, esc, cla, base) {
+    c.fillStyle = esc; disco(c, .5, .5, .4);
+    c.fillStyle = cla; disco(c, .5, .5, .27);
+    c.fillStyle = base; disco(c, .5, .5, .13);
+  }
+};
+function criarAzulejo(tipo, s) {
+  const c = novaTela(s, s), g = c.getContext('2d');
+  const [base, escuro, claro] = CORES[tipo];
+  const j = Math.max(1, Math.round(s * .035)), l = s - j * 2, b = Math.max(1, l * .07);
+  retangulo(g, j, j, l, l, l * .14);
+  g.clip();
+  g.fillStyle = escuro; g.fillRect(0, 0, s, s);                 // aresta em sombra
+  g.fillStyle = claro; g.fillRect(j, j, l - b, l - b);          // aresta iluminada
+  g.fillStyle = base; g.fillRect(j + b, j + b, l - 2 * b, l - 2 * b);
+  g.save();
+  g.beginPath(); g.rect(j + b, j + b, l - 2 * b, l - 2 * b); g.clip();
+  g.translate(j + b, j + b); g.scale(l - 2 * b, l - 2 * b);
+  PADROES[tipo](g, escuro, claro, base);
+  g.fillStyle = 'rgba(255,255,255,.16)';                        // reflexo do vidrado
+  poligono(g, [[0,0],[.62,0],[0,.62]]);
+  g.restore();
+  return c;
+}
+function criarSombra(tipo, s) {
+  const c = novaTela(s, s), g = c.getContext('2d'), e = Math.max(1.5, s * .07), j = Math.max(1, s * .035) + e / 2;
+  retangulo(g, j, j, s - 2 * j, s - 2 * j, s * .13);
+  g.globalAlpha = .16; g.fillStyle = CORES[tipo][0]; g.fill();
+  g.globalAlpha = .85; g.strokeStyle = CORES[tipo][0]; g.lineWidth = e; g.stroke();
+  return c;
+}
+function azulejo(tipo, s, sombra = false) {
+  const chave = tipo + s + sombra;
+  if (!azulejos.has(chave)) azulejos.set(chave, (sombra ? criarSombra : criarAzulejo)(tipo, s));
+  return azulejos.get(chave);
+}
+function criarFundo() {
+  fundoTela = novaTela(S * COLS, S * VISIVEIS);
+  const g = fundoTela.getContext('2d'), j = Math.max(1, Math.round(S * .035));
+  g.fillStyle = '#080b26'; g.fillRect(0, 0, fundoTela.width, fundoTela.height);
+  for (let y = 0; y < VISIVEIS; y++)
+    for (let x = 0; x < COLS; x++) {
+      g.fillStyle = x % 2 ? '#0f1438' : '#121843';
+      retangulo(g, x * S + j, y * S + j, S - 2 * j, S - 2 * j, S * .13);
+      g.fill();
+    }
+}
+
+function desenhar() {
+  ctx.globalAlpha = 1;
+  ctx.drawImage(fundoTela, 0, 0);
+  const px = (tipo, x, y, sombra) => { if (y > -1) ctx.drawImage(azulejo(tipo, S, sombra), x * S, Math.round(y * S)); };
+
+  if (estado === 'inicio') {
+    AMOSTRA.forEach((fila, i) => [...fila].forEach((t, x) => { if (t !== '.') px(t, x, VISIVEIS - AMOSTRA.length + i); }));
+    return;
+  }
+
+  // Rasto da queda instantânea
+  if (rasto) {
+    ctx.fillStyle = CORES[rasto.tipo][2];
+    ctx.globalAlpha = .3 * (1 - rasto.t);
+    for (let x = 0; x < rasto.m.length; x++) {
+      const topo = rasto.m.findIndex(f => f[x]);
+      if (topo < 0) continue;
+      const y0 = rasto.y0 + topo - OCULTAS, y1 = rasto.y1 + topo - OCULTAS;
+      ctx.fillRect((rasto.x + x) * S + 1, y0 * S, S - 2, (y1 - y0) * S);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // Peças fixas (com a animação das linhas completas)
+  const p = limpeza ? limpeza.t / DURACAO_LIMPAR : 0;
+  const queda = Math.max(0, (p - .6) / .4) ** 2;
+  const apagadas = estado === 'fim' ? Math.floor(tempoFim / DURACAO_FIM * (VISIVEIS + 4)) : 0;
+  for (let y = OCULTAS; y < LINHAS; y++) {
+    const cheia = limpeza?.filas.includes(y);
+    const desce = limpeza && !cheia ? limpeza.filas.filter(f => f > y).length * queda : 0;
+    if (LINHAS - y <= apagadas) ctx.globalAlpha = .3;
+    for (let x = 0; x < COLS; x++) {
+      const t = grelha[y][x];
+      if (!t) continue;
+      if (cheia) {
+        const anel = Math.floor(Math.abs(x - 4.5));
+        if (anel < limpeza.partidas) continue;          // já partiu
+        px(t, x, y - OCULTAS);
+        ctx.globalAlpha = Math.min(.75, p * 2.4);
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(x * S + 1, (y - OCULTAS) * S + 1, S - 2, S - 2);
+        ctx.globalAlpha = 1;
+      } else px(t, x, y - OCULTAS + desce);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // Sombra e peça ativa
+  if (peca) {
+    const ys = ySombra();
+    const cada = (y0, sombra) => peca.m.forEach((f, y) => f.forEach((v, x) => { if (v) px(peca.tipo, peca.x + x, y0 + y - OCULTAS, sombra); }));
+    if (ys !== peca.y) cada(ys, true);
+    cada(peca.y, false);
+  }
+
+  // Cacos
+  for (const c of cacos) {
+    ctx.save();
+    ctx.translate(c.x * S, c.y * S);
+    ctx.rotate(c.a);
+    ctx.globalAlpha = Math.min(1, c.vida * 2.5);
+    ctx.fillStyle = c.cor;
+    const r = c.r * S;
+    ctx.beginPath(); ctx.moveTo(-r, r * .7); ctx.lineTo(r, r * c.k); ctx.lineTo(-r * .2, -r); ctx.fill();
+    ctx.restore();
+  }
+}
+
+function animarEfeitos(dt) {
+  const s = dt / 1000;
+  if (rasto && (rasto.t += dt / 170) >= 1) rasto = null;
+  for (const c of cacos) { c.vy += 38 * s; c.x += c.vx * s; c.y += c.vy * s; c.a += c.va * s; c.vida -= s; }
+  cacos = cacos.filter(c => c.vida > 0 && c.y < VISIVEIS + 1);
+}
+function partir(x, y) {
+  const tipo = grelha[y][x], cores = CORES[tipo];
+  if (menosMovimento.matches) return;
+  for (let i = 0; i < 6; i++) cacos.push({
+    x: x + .2 + Math.random() * .6, y: y - OCULTAS + .2 + Math.random() * .6,
+    vx: (x - 4.5) * .9 + (Math.random() - .5) * 9, vy: -4 - Math.random() * 9,
+    a: Math.random() * 6, va: (Math.random() - .5) * 18,
+    r: .13 + Math.random() * .17, k: Math.random(), cor: cores[i % 3], vida: .55 + Math.random() * .35
+  });
+}
+// Os azulejos partem do centro para fora
+function avancarQuebra() {
+  if (!limpeza) return;
+  const alvo = Math.min(5, Math.floor(limpeza.t / DURACAO_LIMPAR / .6 * 6));
+  for (; limpeza.partidas < alvo; limpeza.partidas++)
+    for (const y of limpeza.filas) { partir(4 - limpeza.partidas, y); partir(5 + limpeza.partidas, y); }
+}
+
+// Peças pequenas nas colunas laterais
+function desenharPequenas(c, tipos, lugares, apagada) {
+  const dpr = window.devicePixelRatio || 1, larg = c.clientWidth;
+  if (!larg) return;
+  const lado = Math.floor(Math.min(larg / 4.3, 28) * dpr), alto = lado * 2.75;
+  c.width = Math.round(larg * dpr);
+  c.height = Math.round(alto * lugares);
+  c.style.height = c.height / dpr + 'px';
+  const g = c.getContext('2d');
+  g.globalAlpha = apagada ? .35 : 1;
+  tipos.forEach((tipo, i) => {
+    const m = FORMAS[tipo].filter(f => f.some(Boolean)), w = m[0].length;
+    const ox = Math.round((c.width - w * lado) / 2), oy = Math.round(alto * i + (alto - m.length * lado) / 2);
+    m.forEach((f, y) => f.forEach((v, x) => { if (v) g.drawImage(azulejo(tipo, lado), ox + x * lado, oy + y * lado); }));
+  });
+}
+function desenharLaterais() {
+  desenharPequenas($('guardada'), guardada ? [guardada] : [], 1, !podeGuardar);
+  desenharPequenas($('proximas'), estado === 'inicio' ? [] : fila.slice(0, 3), 3, false);
+}
+
+// Decoração do ecrã inicial
+const AMOSTRA = [
+  '..ZZ..SS.I',
+  '...ZZSS.JI',
+  '..LOOTTTJI',
+  'LLLOO.TJJI'
+];
+const LETRAS = [
+  ['I', '111100100100111'], ['T', '111101111101101'], ['L', '111100100100111'],
+  ['O', '111101101101111'], ['J', '111100111001111']
+];
+function desenharLogo() {
+  const c = $('logo'), dpr = window.devicePixelRatio || 1;
+  if (!c.clientWidth) return;
+  const lado = Math.max(4, Math.floor(c.clientWidth * dpr / 19));
+  c.width = lado * 19; c.height = lado * 5;
+  const g = c.getContext('2d');
+  LETRAS.forEach(([tipo, bits], i) => [...bits].forEach((b, k) => {
+    if (b === '1') g.drawImage(azulejo(tipo, lado), (i * 4 + k % 3) * lado, Math.floor(k / 3) * lado);
+  }));
+}
+
+/* ───────── Dimensões ───────── */
+const app = $('app');
+let viuToque = false;
+function dispor() {
+  const L = app.clientWidth, A = app.clientHeight, dpr = window.devicePixelRatio || 1;
+  const toque = viuToque || matchMedia('(pointer: coarse)').matches || L <= 600;
+  const lados = toque && L > A && A < 520;
+  app.classList.toggle('toque', toque);
+  app.classList.toggle('lados', lados);
+
+  const cs = getComputedStyle(app), v = n => parseFloat(cs.getPropertyValue(n)) || 0;
+  const moldura = 2 * v('--moldura'), vao = v('gap') || 8, minBotao = 54;
+  const altura = A - v('padding-top') - v('padding-bottom') - moldura - 4
+    - (lados ? 0 : document.querySelector('header').offsetHeight + vao)
+    - (toque && !lados ? 2 * minBotao + 8 + vao : 0);
+  const largura = L - v('padding-left') - v('padding-right') - 2 * v('--rail') - 2 * v('--vao') - moldura;
+  S = Math.max(8, Math.floor(Math.min(altura / VISIVEIS, largura / COLS, 44) * dpr));
+
+  tela.width = S * COLS;
+  tela.height = S * VISIVEIS;
+  const sobra = altura - tela.height / dpr;
+  app.style.setProperty('--bw', tela.width / dpr + 'px');
+  app.style.setProperty('--bh', tela.height / dpr + 'px');
+  app.style.setProperty('--btn', (lados ? Math.min(84, (A - 90) / 2) : Math.min(92, minBotao + Math.max(0, sobra) / 2)) + 'px');
+
+  azulejos.clear();
+  criarFundo();
+  desenharLaterais();
+  desenharLogo();
+  sujo = false;
+  desenhar();
+}
+
+/* ───────── Controlos ───────── */
+const premidas = { esquerda: false, direita: false, descer: false };
+let direcao = 0, lateral = 0;
+
+function soltarTudo() {
+  premidas.esquerda = premidas.direita = premidas.descer = false;
+  direcao = 0; lateral = 0;
+  document.querySelectorAll('#comandos .on').forEach(b => b.classList.remove('on'));
+}
+function executar(acao) {
+  if (acao === 'esquerda') mover(-1);
+  else if (acao === 'direita') mover(1);
+  else if (acao === 'rodarDir') rodar(1);
+  else if (acao === 'rodarEsq') rodar(-1);
+  else if (acao === 'guardar') guardar();
+  else if (acao === 'largar') largar();
+}
+function premir(acao) {
+  if (acao === 'pausa') return estado === 'pausa' ? continuar() : pausar();
+  if (estado !== 'jogo') return;
+  if (acao === 'descer') { premidas.descer = true; quedaAcum = QUEDA_RAPIDA; return; }
+  if (acao === 'esquerda' || acao === 'direita') {
+    premidas[acao] = true;
+    direcao = acao === 'esquerda' ? -1 : 1;
+    lateral = 0;
+  }
+  if (!limpeza) executar(acao);
+  else if (acao !== 'largar' && pendentes.length < 4) pendentes.push(acao);
+}
+function soltar(acao) {
+  if (!(acao in premidas) || !premidas[acao]) return;
+  premidas[acao] = false;
+  if (acao === 'descer') { quedaAcum = 0; return; }
+  const nova = premidas.esquerda ? -1 : premidas.direita ? 1 : 0;
+  if (nova !== direcao) { direcao = nova; lateral = 0; }
+}
+
+const TECLAS = {
+  arrowleft: 'esquerda', arrowright: 'direita', arrowdown: 'descer', arrowup: 'rodarDir',
+  x: 'rodarDir', z: 'rodarEsq', ' ': 'largar', c: 'guardar', p: 'pausa', escape: 'pausa'
+};
+const ROLAM = new Set(['arrowleft', 'arrowright', 'arrowdown', 'arrowup', ' ']);
+
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase(), noBotao = e.target instanceof HTMLButtonElement;
+  if (ROLAM.has(k) && (estado === 'jogo' || !(noBotao && k === ' '))) e.preventDefault();
+  if (e.repeat) return;
+  som.acordar();
+  if (k === 'm') return alternarSom();
+  if (!noBotao && (k === 'enter' || (k === ' ' && estado === 'inicio'))) {
+    if (estado === 'inicio') return comecar();
+    if (estado === 'pausa') return continuar();
+    if (estado === 'fim' && !$('p-fim').hidden) return comecar();
+  }
+  if (TECLAS[k]) premir(TECLAS[k]);
+});
+addEventListener('keyup', e => {
+  const k = e.key.toLowerCase();
+  if (estado === 'jogo' && k === ' ') e.preventDefault();       // não "clica" num botão com foco
+  if (TECLAS[k]) soltar(TECLAS[k]);
+});
+
+document.querySelectorAll('#comandos button').forEach(b => {
+  const acao = b.dataset.acao;
+  let dedo = null, ultimoToque = -1e4;
+  b.addEventListener('pointerdown', e => {
+    if (dedo !== null || e.button > 0) return;
+    e.preventDefault();
+    dedo = e.pointerId;
+    ultimoToque = e.timeStamp;
+    try { b.setPointerCapture(dedo); } catch { /* sem captura também funciona */ }
+    premir(acao);
+    b.classList.add('on');
+  });
+  const largarDedo = e => {
+    if (e.pointerId !== dedo) return;
+    dedo = null;
+    b.classList.remove('on');
+    soltar(acao);
+  };
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, largarDedo);
+  // Teclado e tecnologias de apoio geram "click" sem ponteiro
+  b.addEventListener('click', e => { if (e.detail === 0 && e.timeStamp - ultimoToque > 1000) { premir(acao); soltar(acao); } });
+});
+
+function alternarSom() {
+  som.alternar();
+  mostrarSom();
+  som.tocar('rodar');
+}
+function mostrarSom() {
+  $('som').setAttribute('aria-pressed', som.mudo);
+  $('som').querySelector('use').setAttribute('href', som.mudo ? '#i-mudo' : '#i-som');
+}
+$('som').addEventListener('click', e => { som.acordar(); alternarSom(); if (e.detail) e.currentTarget.blur(); });
+$('pausar').addEventListener('click', e => { premir('pausa'); if (e.detail) e.currentTarget.blur(); });
+$('jogar').addEventListener('click', comecar);
+$('outra').addEventListener('click', comecar);
+$('recomecar').addEventListener('click', comecar);
+$('continuar').addEventListener('click', continuar);
+
+// Pausa automática quando a página perde o foco
+addEventListener('blur', pausar);
+addEventListener('pagehide', pausar);
+document.addEventListener('visibilitychange', () => { if (document.hidden) pausar(); });
+
+// Toques: nada de scroll, zoom, seleção ou menu de contexto
+for (const ev of ['touchmove', 'gesturestart', 'gesturechange', 'dblclick', 'contextmenu'])
+  document.addEventListener(ev, e => e.preventDefault(), { passive: false });
+addEventListener('pointerup', () => som.acordar());
+addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch' && !viuToque) { viuToque = true; if (!app.classList.contains('toque')) dispor(); }
+}, true);
+
+/* ───────── Arranque ───────── */
+$('barra').innerHTML = '<i></i>'.repeat(10);
+mostrarSom();
+atualizarPainel();
+new ResizeObserver(dispor).observe(app);
+dispor();
+requestAnimationFrame(t => { anterior = t; quadro(t); });
+})();
+</script>
+<script>
+// App instalável: modo offline e botão «Instalar»
+(() => {
+  const botao = document.getElementById('instalar');
+  const painel = document.getElementById('p-inicio');
+  let convite = null;
+  addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    convite = e;
+    botao.hidden = false;
+    painel.classList.add('instalavel');
+  });
+  addEventListener('appinstalled', () => { convite = null; botao.hidden = true; });
+  botao.addEventListener('click', () => {
+    botao.hidden = true;            // cada convite só pode ser usado uma vez
+    convite?.prompt();
+    convite = null;
+  });
+  // O iPhone e o iPad não têm convite automático: mostra como se faz no Safari
+  if (navigator.standalone === false) {
+    document.getElementById('instalar-ios').hidden = false;
+    painel.classList.add('instalavel');
+  }
+
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http'))
+    addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+})();
+</script>
+</body>
+</html>
