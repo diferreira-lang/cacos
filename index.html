@@ -99,6 +99,7 @@ aside { display: grid; gap: 8px; align-content: start; }
 #barra i { height: 8px; border-radius: 2px; background: #26307a; }
 #barra i.on { background: var(--coral); }
 #teclas { display: none; }
+#app:not(.teclado) .so-teclado { display: none; }   /* sem teclado, escolher teclas não serve para nada */
 
 #tabuleiro {
   position: relative;
@@ -227,8 +228,12 @@ aside { display: grid; gap: 8px; align-content: start; }
   #app:not(.lados) .valor { font-size: 36px; }
   #app:not(.lados) #barra { grid-template-columns: repeat(10, 8px); }
   #app:not(.toque) #teclas { display: block; text-align: left; padding-inline: 9px; }
+  #app #teclas.nao-cabe { display: none; }
+  #teclas h2 { display: flex; justify-content: space-between; align-items: center; }
+  #mudar { padding: 3px 9px 4px; border-radius: 7px; background: var(--cobalto); font-size: 13px; font-weight: 700; }
+  #mudar:hover { background: #4a62ea; }
   #teclas dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 8px; align-items: center; margin-top: 8px; font-size: 14px; }
-  #teclas dt { display: flex; gap: 3px; }
+  #teclas dt { display: flex; flex-wrap: wrap; gap: 3px; max-width: 84px; }
   #teclas dd { line-height: 1.15; }
   kbd {
     font-family: inherit; font-size: 13px; font-weight: 700; line-height: 1;
@@ -241,13 +246,47 @@ aside { display: grid; gap: 8px; align-content: start; }
 @media (min-width: 900px) {
   #app:not(.lados) { --rail: 190px; --vao: 22px; }
 }
-@media (max-height: 640px) {
-  #app:not(.toque) #teclas { display: none; }
-}
 @media (prefers-reduced-motion: reduce) {
   #aviso.on { animation: mostrar 1s linear; }
   @keyframes mostrar { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
 }
+/* Janela para escolher as teclas */
+#p-teclas {
+  width: min(460px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--caixa);
+  color: var(--texto);
+  box-shadow: 0 0 0 2px var(--vidrado), 0 0 0 8px var(--cobalto), 0 24px 60px rgba(3, 5, 25, .7);
+}
+#p-teclas[open] { display: flex; flex-direction: column; }
+#p-teclas::backdrop { background: rgba(8, 11, 38, .82); }
+#p-teclas h2 { padding: 16px 20px 2px; font-size: 25px; line-height: 1.1; font-weight: 800; letter-spacing: -.02em; }
+#teclas-info { padding: 0 20px 8px; min-height: 52px; font-size: 15px; line-height: 1.35; color: #d5dbff; }
+#teclas-lista { flex: 1 1 auto; overflow-y: auto; padding: 0 20px; }
+#teclas-lista > div { display: grid; grid-template-columns: minmax(0, 1fr) 92px 92px; gap: 8px; align-items: center; padding: 3px 0; border-top: 1px solid #1d2766; }
+#teclas-lista button {
+  height: 34px;
+  padding: 0 6px 3px;
+  border-radius: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--vidrado);
+  color: #1c2fb4;
+  box-shadow: inset 0 -3px 0 #c3c8e8;
+  font-size: 15px;
+  font-weight: 700;
+}
+#teclas-lista button.vazia { background: transparent; color: var(--suave); box-shadow: inset 0 0 0 2px #2b3687; padding-bottom: 0; }
+#teclas-lista button:hover { filter: brightness(1.08); }
+#teclas-lista button.espera { background: var(--coral); color: #1d0503; box-shadow: none; padding-bottom: 0; }
+#teclas-fim { display: flex; gap: 10px; padding: 12px 20px 16px; }
+#teclas-fim button { flex: 1; min-height: 44px; border-radius: 12px; font-weight: 700; }
 .so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Ecrãs baixos: a frase dá lugar ao botão ou à dica de instalação */
 @media (max-height: 700px) {
@@ -278,8 +317,8 @@ aside { display: grid; gap: 8px; align-content: start; }
     <h1>Cacos</h1>
     <div class="pontos"><b id="pontos">0</b><span>Recorde <span id="recorde">0</span></span></div>
     <div class="ferramentas">
-      <button id="pausar" type="button" aria-label="Pausa" title="Pausa (P)"><svg class="icone"><use href="#i-pausa"/></svg></button>
-      <button id="som" type="button" aria-label="Silenciar" aria-pressed="false" title="Som (M)"><svg class="icone"><use href="#i-som"/></svg></button>
+      <button id="pausar" type="button" aria-label="Pausa" title="Pausa"><svg class="icone"><use href="#i-pausa"/></svg></button>
+      <button id="som" type="button" aria-label="Silenciar" aria-pressed="false" title="Som"><svg class="icone"><use href="#i-som"/></svg></button>
     </div>
   </header>
 
@@ -299,6 +338,7 @@ aside { display: grid; gap: 8px; align-content: start; }
         <p>Encaixa os azulejos, completa linhas e parte tudo em cacos.</p>
         <button class="principal" id="jogar" type="button">Jogar</button>
         <button class="secundario" id="instalar" type="button" hidden>Instalar</button>
+        <button class="secundario so-teclado" id="teclas-inicio" type="button">Mudar teclas</button>
         <p id="instalar-ios" hidden>Para instalar: Partilhar e depois «Adicionar ao ecrã principal».</p>
       </div>
 
@@ -306,6 +346,7 @@ aside { display: grid; gap: 8px; align-content: start; }
         <h2>Em pausa</h2>
         <button class="principal" id="continuar" type="button">Continuar</button>
         <button class="secundario" id="recomecar" type="button">Recomeçar</button>
+        <button class="secundario so-teclado" id="teclas-pausa" type="button">Mudar teclas</button>
       </div>
 
       <div class="painel" id="p-fim" hidden>
@@ -320,16 +361,8 @@ aside { display: grid; gap: 8px; align-content: start; }
     <aside>
       <div class="caixa"><h2>Próximas</h2><canvas id="proximas" aria-hidden="true"></canvas></div>
       <div class="caixa" id="teclas">
-        <h2>Teclas</h2>
-        <dl>
-          <dt><kbd>←</kbd><kbd>→</kbd></dt><dd>Mover</dd>
-          <dt><kbd>↓</kbd></dt><dd>Acelerar</dd>
-          <dt><kbd>↑</kbd><kbd>X</kbd></dt><dd>Rodar à direita</dd>
-          <dt><kbd>Z</kbd></dt><dd>Rodar à esquerda</dd>
-          <dt><kbd>Espaço</kbd></dt><dd>Largar</dd>
-          <dt><kbd>C</kbd></dt><dd>Guardar</dd>
-          <dt><kbd>P</kbd></dt><dd>Pausa</dd>
-        </dl>
+        <h2>Teclas <button id="mudar" type="button" aria-label="Mudar teclas">Mudar</button></h2>
+        <dl id="teclas-resumo"></dl>
       </div>
     </aside>
   </main>
@@ -345,6 +378,15 @@ aside { display: grid; gap: 8px; align-content: start; }
     <button type="button" data-acao="largar" class="forte"><svg class="icone"><use href="#i-largar"/></svg>Largar</button>
   </div>
 </div>
+<dialog id="p-teclas" aria-labelledby="teclas-titulo">
+  <h2 id="teclas-titulo">Teclas</h2>
+  <p id="teclas-info" role="status"></p>
+  <div id="teclas-lista"></div>
+  <div id="teclas-fim">
+    <button class="secundario" id="teclas-repor" type="button">Repor teclas</button>
+    <button class="principal" id="teclas-pronto" type="button">Pronto</button>
+  </div>
+</dialog>
 <div class="so-leitor" id="voz" role="status"></div>
 
 <script>
@@ -979,13 +1021,14 @@ function desenharLogo() {
 
 /* ───────── Dimensões ───────── */
 const app = $('app');
-let viuToque = false;
+let viuToque = false, viuTeclado = false;
 function dispor() {
   const L = app.clientWidth, A = app.clientHeight, dpr = window.devicePixelRatio || 1;
   const toque = viuToque || matchMedia('(pointer: coarse)').matches || L <= 600;
   const lados = toque && L > A && A < 520;
   app.classList.toggle('toque', toque);
   app.classList.toggle('lados', lados);
+  app.classList.toggle('teclado', viuTeclado || matchMedia('(hover: hover) and (pointer: fine)').matches);
 
   const cs = getComputedStyle(app), v = n => parseFloat(cs.getPropertyValue(n)) || 0;
   const moldura = 2 * v('--moldura'), vao = v('gap') || 8, minBotao = 54;
@@ -1005,6 +1048,9 @@ function dispor() {
   azulejos.clear();
   criarFundo();
   desenharLaterais();
+  // O resumo das teclas só aparece se couber ao lado da grelha
+  $('teclas').classList.remove('nao-cabe');
+  $('teclas').classList.toggle('nao-cabe', $('teclas').parentElement.offsetHeight > $('tabuleiro').offsetHeight);
   desenharLogo();
   sujo = false;
   desenhar();
@@ -1017,6 +1063,7 @@ let direcao = 0, lateral = 0;
 function soltarTudo() {
   premidas.esquerda = premidas.direita = premidas.descer = false;
   direcao = 0; lateral = 0;
+  emBaixo.clear();
   for (const b of botoes) { b.dedos.clear(); b.el.classList.remove('on'); }
 }
 function executar(acao) {
@@ -1047,31 +1094,205 @@ function soltar(acao) {
   if (nova !== direcao) { direcao = nova; lateral = 0; }
 }
 
-const TECLAS = {
-  arrowleft: 'esquerda', arrowright: 'direita', arrowdown: 'descer', arrowup: 'rodarDir',
-  x: 'rodarDir', z: 'rodarEsq', ' ': 'largar', c: 'guardar', p: 'pausa', escape: 'pausa'
+/* Teclado. Cada ação tem até duas teclas, que o jogador pode mudar. */
+const ACOES = {
+  esquerda: { nome: 'Mover à esquerda', teclas: ['arrowleft'] },
+  direita: { nome: 'Mover à direita', teclas: ['arrowright'] },
+  descer: { nome: 'Acelerar a queda', teclas: ['arrowdown'] },
+  largar: { nome: 'Largar', teclas: ['space'] },
+  rodarDir: { nome: 'Rodar à direita', teclas: ['arrowup', 'x'] },
+  rodarEsq: { nome: 'Rodar à esquerda', teclas: ['z'] },
+  guardar: { nome: 'Guardar', teclas: ['c'] },
+  pausa: { nome: 'Pausa', teclas: ['p'] },
+  som: { nome: 'Silenciar', teclas: ['m'] }
 };
-const ROLAM = new Set(['arrowleft', 'arrowright', 'arrowdown', 'arrowup', ' ']);
+const RESUMO = [
+  [['esquerda', 'direita'], 'Mover'], [['descer'], 'Acelerar'], [['rodarDir'], 'Rodar à direita'],
+  [['rodarEsq'], 'Rodar à esquerda'], [['largar'], 'Largar'], [['guardar'], 'Guardar'], [['pausa'], 'Pausa']
+];
+const NOMES_TECLAS = {
+  arrowleft: '←', arrowright: '→', arrowup: '↑', arrowdown: '↓', space: 'Espaço', enter: 'Enter',
+  shiftleft: 'Shift', shiftright: 'Shift dir.', backspace: 'Apagar', delete: 'Delete', insert: 'Insert',
+  home: 'Home', end: 'End', pageup: 'Page Up', pagedown: 'Page Dn', numpadenter: 'Num Enter',
+  numpadadd: 'Num +', numpadsubtract: 'Num −', numpadmultiply: 'Num ×', numpaddivide: 'Num ÷', numpaddecimal: 'Num .'
+};
+const ROLAM = new Set(['arrowleft', 'arrowright', 'arrowdown', 'arrowup', 'space']);
+// Teclas de que o browser ou o sistema precisam (Esc fica sempre como pausa)
+const RESERVADAS = /^(escape|tab|capslock|numlock|scrolllock|contextmenu|printscreen|pause|f\d+|(control|alt|meta|os)(left|right)?|altgraph|dead|process|unidentified|)$/;
+
+// Letras pela letra (como está escrita na tecla), setas pela função, o resto pela posição física
+function idTecla(e) {
+  const k = (e.key || '').toLowerCase();
+  if (/^\p{L}$/u.test(k) || k.startsWith('arrow') || RESERVADAS.test(k)) return k;
+  return (e.code || (k === ' ' ? 'space' : k)).toLowerCase();
+}
+function nomeTecla(id) {
+  return NOMES_TECLAS[id] || nomesExtra[id] || id.replace(/^digit/, '').replace(/^numpad/, 'Num ').toUpperCase();
+}
+
+let teclas = {};               // ação → [teclas]
+let nomesExtra = {};           // símbolos que mudam com o teclado (ex.: comma → ",")
+let acaoDaTecla = new Map();
+const emBaixo = new Map();     // tecla física premida → ação que começou
+
+function teclasDeOrigem() {
+  teclas = Object.fromEntries(Object.entries(ACOES).map(([acao, a]) => [acao, [...a.teclas]]));
+  nomesExtra = {};
+}
+function lerTeclas() {
+  teclasDeOrigem();
+  try {
+    const g = JSON.parse(memoria.ler('cacos.teclas'));
+    if (!g?.teclas) return;
+    const usadas = new Set(), novas = {};
+    for (const acao in ACOES) {
+      const lista = Array.isArray(g.teclas[acao]) ? g.teclas[acao] : ACOES[acao].teclas;
+      novas[acao] = lista.filter(id => typeof id === 'string' && !RESERVADAS.test(id) && !usadas.has(id) && usadas.add(id)).slice(0, 2);
+    }
+    teclas = novas;
+    for (const id in g.nomes) if (typeof g.nomes[id] === 'string') nomesExtra[id] = g.nomes[id].slice(0, 3);
+  } catch { teclasDeOrigem(); }
+}
+function aplicarTeclas() {
+  acaoDaTecla = new Map(Object.entries(teclas).flatMap(([acao, ids]) => ids.map(id => [id, acao])));
+  const nomes = acoes => acoes.flatMap(a => teclas[a]).map(nomeTecla);
+  $('teclas-resumo').replaceChildren(...RESUMO.flatMap(([acoes, texto]) => {
+    const dt = document.createElement('dt'), dd = document.createElement('dd');
+    dt.append(...nomes(acoes).map(n => Object.assign(document.createElement('kbd'), { textContent: n })));
+    dd.textContent = texto;
+    return [dt, dd];
+  }));
+  for (const [botao, acao, texto] of [['pausar', 'pausa', 'Pausa'], ['som', 'som', 'Som']])
+    $(botao).title = [texto, nomes([acao]).join(' ou ')].filter(Boolean).join(' – ');
+}
 
 addEventListener('keydown', e => {
+  if (!viuTeclado) { viuTeclado = true; dispor(); }
+  if (janela.open) return;
+  // Com Cmd premido, o Mac não avisa quando as outras teclas sobem
+  if (e.key === 'Meta' && estado === 'jogo') soltarTudo();
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  const k = e.key.toLowerCase(), noBotao = e.target instanceof HTMLButtonElement;
-  if (ROLAM.has(k) && (estado === 'jogo' || !(noBotao && k === ' '))) e.preventDefault();
+  const id = idTecla(e), acao = id === 'escape' ? 'pausa' : acaoDaTecla.get(id);
+  const noBotao = e.target instanceof HTMLButtonElement;
+  if (estado === 'jogo' ? acao || ROLAM.has(id) : ROLAM.has(id) && !(noBotao && id === 'space')) e.preventDefault();
   if (e.repeat) return;
   som.acordar();
-  if (k === 'm') return alternarSom();
-  if (!noBotao && (k === 'enter' || (k === ' ' && estado === 'inicio'))) {
+  if (estado !== 'jogo' && !noBotao && (id === 'enter' || (id === 'space' && estado === 'inicio'))) {
     if (estado === 'inicio') return comecar();
     if (estado === 'pausa') return continuar();
     if (estado === 'fim' && !$('p-fim').hidden) return comecar();
   }
-  if (TECLAS[k]) premir(TECLAS[k]);
+  if (acao === 'som') return alternarSom();
+  if (!acao || (estado !== 'jogo' && noBotao && (id === 'space' || id === 'enter'))) return;
+  emBaixo.set(e.code || id, acao);
+  premir(acao);
 });
 addEventListener('keyup', e => {
-  const k = e.key.toLowerCase();
-  if (estado === 'jogo' && k === ' ') e.preventDefault();       // não "clica" num botão com foco
-  if (TECLAS[k]) soltar(TECLAS[k]);
+  const id = idTecla(e), fisica = e.code || id, acao = emBaixo.get(fisica);
+  if (estado === 'jogo' && (acao || id === 'space')) e.preventDefault();   // não "clica" num botão com foco
+  if (!acao) return;
+  emBaixo.delete(fisica);
+  if (![...emBaixo.values()].includes(acao)) soltar(acao);     // a outra tecla da mesma ação pode estar premida
 });
+
+/* Janela para escolher as teclas */
+const janela = $('p-teclas');
+const INFO = 'Carrega na tecla que queres mudar. Cada ação pode ter duas. Esc também faz sempre pausa.';
+let espera = null;             // { acao, lugar } enquanto se aguarda a tecla nova
+let ignorarSubida = null;
+
+function desenharTeclas() {
+  $('teclas-lista').replaceChildren(...Object.entries(ACOES).map(([acao, { nome }]) => {
+    const linha = document.createElement('div'), texto = document.createElement('span');
+    texto.textContent = nome;
+    linha.append(texto, ...[0, 1].map(lugar => {
+      const b = document.createElement('button'), id = teclas[acao][lugar];
+      const aqui = espera?.acao === acao && espera.lugar === lugar;
+      b.type = 'button';
+      b.id = `tecla-${acao}-${lugar}`;
+      b.textContent = aqui ? 'Prime…' : id ? nomeTecla(id) : 'Juntar';
+      b.className = aqui ? 'espera' : id ? '' : 'vazia';
+      b.setAttribute('aria-label', `${nome}: ${id ? nomeTecla(id) : 'juntar tecla'}`);
+      b.addEventListener('click', () => esperarTecla(aqui ? null : { acao, lugar }));
+      return b;
+    }));
+    return linha;
+  }));
+}
+function esperarTecla(nova, info = INFO) {
+  const alvo = nova || espera;
+  espera = nova;
+  $('teclas-info').textContent = nova ? `Prime a tecla para «${ACOES[nova.acao].nome}». Esc cancela.` : info;
+  desenharTeclas();
+  if (alvo) $(`tecla-${alvo.acao}-${alvo.lugar}`).focus();
+}
+function escolherTecla(id, e) {
+  const { acao, lugar } = espera, antiga = teclas[acao][lugar], dona = acaoDaTecla.get(id);
+  let info = `${nomeTecla(id)} fica em «${ACOES[acao].nome}».`;
+  if (id !== antiga) {
+    if (!NOMES_TECLAS[id] && !/^(digit|numpad)/.test(id) && !/^\p{L}$/u.test(id)) {
+      nomesExtra[id] = e.key.length === 1 ? e.key : id.slice(0, 3);
+      info = `${nomeTecla(id)} fica em «${ACOES[acao].nome}».`;
+    }
+    if (dona === acao) teclas[acao].reverse();                // já era a outra tecla desta ação
+    else {
+      if (dona) {                                             // era de outra ação: trocam entre si
+        const i = teclas[dona].indexOf(id);
+        teclas[dona].splice(i, 1, ...(antiga ? [antiga] : []));
+        info += antiga ? ` «${ACOES[dona].nome}» passa para ${nomeTecla(antiga)}.`
+          : teclas[dona].length ? ` Saiu de «${ACOES[dona].nome}».`
+          : ` «${ACOES[dona].nome}» ficou sem tecla.`;
+      }
+      if (antiga) teclas[acao][lugar] = id; else teclas[acao].push(id);
+    }
+    memoria.gravar('cacos.teclas', JSON.stringify({ teclas, nomes: nomesExtra }));
+    aplicarTeclas();
+  }
+  esperarTecla(null, info);
+}
+// Em captura, para apanhar a tecla antes do jogo e dos botões
+addEventListener('keydown', e => {
+  if (!espera) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (e.repeat) return;
+  const id = idTecla(e);
+  ignorarSubida = e.code || id;
+  if (id === 'escape') return esperarTecla(null);
+  if (RESERVADAS.test(id) || e.ctrlKey || e.metaKey || e.altKey) {
+    $('teclas-info').textContent = 'O browser precisa dessa tecla. Escolhe outra, ou Esc para cancelar.';
+    return;
+  }
+  escolherTecla(id, e);
+}, true);
+addEventListener('keyup', e => {
+  if (ignorarSubida === null || ignorarSubida !== (e.code || idTecla(e))) return;
+  ignorarSubida = null;
+  e.preventDefault();                                         // o espaço não volta a "clicar" no botão
+}, true);
+
+function abrirTeclas() {
+  pausar();
+  espera = null;
+  janela.showModal();
+  esperarTecla(null);
+  $('teclas-pronto').focus();
+}
+for (const id of ['mudar', 'teclas-pausa', 'teclas-inicio']) $(id).addEventListener('click', abrirTeclas);
+$('teclas-pronto').addEventListener('click', () => { janela.close(); arrumarTeclas(); });
+$('teclas-repor').addEventListener('click', () => {
+  teclasDeOrigem();
+  memoria.gravar('cacos.teclas', '');
+  aplicarTeclas();
+  esperarTecla(null, 'Teclas de origem repostas.');
+});
+janela.addEventListener('cancel', e => { if (espera) { e.preventDefault(); esperarTecla(null); } });
+function arrumarTeclas() {
+  espera = null;
+  dispor();                                                   // o resumo ao lado pode ter mudado de altura
+  $(estado === 'pausa' ? 'continuar' : estado === 'inicio' ? 'jogar' : 'outra').focus();
+}
+janela.addEventListener('close', () => { if (estado !== 'jogo') arrumarTeclas(); });
 
 /* Botões táteis. O browser pode não avisar que um dedo saiu do ecrã (um gesto do
    sistema, por exemplo). Para nenhum botão ficar preso, cada toque confirma que dedos
@@ -1143,6 +1364,8 @@ addEventListener('pointerdown', e => {
 
 /* ───────── Arranque ───────── */
 $('barra').innerHTML = '<i></i>'.repeat(10);
+lerTeclas();
+aplicarTeclas();
 mostrarSom();
 atualizarPainel();
 new ResizeObserver(dispor).observe(app);
